@@ -629,3 +629,8 @@
 .recs-itinerary-toggle:focus-visible,.recs-itinerary-all:focus-visible {outline:2px solid #2465ed;outline-offset:2px;}
 .recs-itinerary-toggle:disabled,.recs-itinerary-all:disabled {opacity:.55;cursor:wait;}
 .recs-itinerary-count {flex:none;margin:8px 6px 0;color:#61738e;font-size:12px;}
+.recs-create-itinerary {flex:none;display:flex;flex-direction:column;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid #e6edf9;}
+.recs-create-itinerary button {width:100%;border:0;border-radius:10px;padding:12px 10px;background:linear-gradient(100deg,#377afa,#2451d8);color:#fff;font:inherit;font-size:13px;font-weight:750;line-height:1.35;white-space:normal;cursor:pointer;}
+.recs-create-itinerary button:hover:not(:disabled) {filter:brightness(.97);}
+.recs-create-itinerary button:disabled {opacity:.6;cursor:wait;}
+.recs-create-itinerary span {color:#61738e;font-size:11px;line-height:1.4;}

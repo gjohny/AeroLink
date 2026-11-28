@@ -123,6 +123,43 @@ class TripSharingTests(unittest.TestCase):
     def test_owner_cannot_leave(self):
         self.assertEqual(self.owner.post(f"/api/trips/{self.trip_id}/leave").status_code, 400)
 
+    def test_itinerary_selection_retains_opening_hours_and_price_estimates(self):
+        response = self.owner.post(
+            f"/api/trips/{self.trip_id}/saved-places",
+            json = {
+                "place_key": "geoapify-place",
+                "name": "City Museum",
+                "category": "activities",
+                "price": "Planning estimate: $10–$40 USD per person",
+                "place_metadata": {
+                    "opening_hours": "Mo-Su 09:00-18:00",
+                    "price_amount": None,
+                    "price_currency": "USD",
+                    "price_type": "planning_estimate",
+                    "price_estimate_min": 10,
+                    "price_estimate_max": 40,
+                    "price_estimate_currency": "USD",
+                },
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        place_id = response.get_json()["place"]["id"]
+
+        updated = self.owner.patch(
+            f"/api/trips/{self.trip_id}/saved-places/{place_id}/itinerary",
+            json = {"added_to_itinerary": True},
+        )
+        self.assertEqual(updated.status_code, 200)
+
+        selected = self.owner.get(
+            f"/api/trips/{self.trip_id}/itinerary-selections"
+        ).get_json()["places"]
+        self.assertEqual(len(selected), 1)
+        metadata = selected[0]["place_metadata"]
+        self.assertEqual(metadata["opening_hours"], "Mo-Su 09:00-18:00")
+        self.assertEqual(metadata["price_estimate_min"], 10)
+        self.assertEqual(metadata["price_estimate_max"], 40)
+
     def test_owner_delete_removes_it_for_everyone(self):
         code = self.share()
         self.join(self.friend, code)
