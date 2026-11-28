@@ -60,6 +60,15 @@ function formatPlace(place, category) {
     website: place.website || "",
     phone: place.phone || "",
     openingHours: place.opening_hours || "",
+    priceDisplay: place.price_display || "",
+    priceAmount: place.price_amount ?? null,
+    priceCurrency: place.price_currency || "",
+    priceUnit: place.price_unit || "",
+    priceType: place.price_type || "",
+    priceSource: place.price_source || "",
+    priceEstimateMin: place.price_estimate_min ?? null,
+    priceEstimateMax: place.price_estimate_max ?? null,
+    priceEstimateCurrency: place.price_estimate_currency || "",
   };
 }
 
@@ -118,6 +127,16 @@ function formatSavedPlace(saved) {
     facilities: meta.facilities || {},
     osmTags: meta.osm_tags || {},
     placeCategories: meta.categories || [],
+    openingHours: meta.opening_hours || "",
+    priceDisplay: saved.price || meta.price_display || "",
+    priceAmount: meta.price_amount ?? null,
+    priceCurrency: meta.price_currency || "",
+    priceUnit: meta.price_unit || "",
+    priceType: meta.price_type || "",
+    priceSource: meta.price_source || "",
+    priceEstimateMin: meta.price_estimate_min ?? null,
+    priceEstimateMax: meta.price_estimate_max ?? null,
+    priceEstimateCurrency: meta.price_estimate_currency || "",
   };
 }
 
@@ -238,11 +257,22 @@ export default function Recommendations({
         const updated = new Map(body.places.map(place => [place.id, place]));
         setSavedPlaces(current => current.map(place => updated.get(place.id) || place));
       }
+      return true;
     } catch (err) {
       if (activeTripRef.current === requestedTrip) setSaveError(err.message);
+      return false;
     } finally {
       setItinerarySaving(false);
     }
+  }
+
+  async function createItineraryFromSavedPlaces() {
+    if (itinerarySaving || savingPlace !== null) return;
+    if (savedPlaces.some(place => !place.added_to_itinerary)) {
+      const updated = await updateItinerary(null, true);
+      if (!updated) return;
+    }
+    onNavigate(`/trips/${tripId}/itineraries`);
   }
 
   const [showPreferences, setShowPreferences] = useState(false);
@@ -497,7 +527,7 @@ export default function Recommendations({
               name: item.name,
               category: item.category || tab,
               detail: item.detail,
-              price: "",
+              price: item.priceDisplay || "",
               image: item.image,
               why: item.why,
               place_metadata: {
@@ -512,14 +542,15 @@ export default function Recommendations({
                 categories: item.placeCategories || [],
                 photo_credit: item.photoCredit || "",
                 photo_source_url: item.photoSourceUrl || "",
-
-
-
-
-
-
-
-
+                opening_hours: item.openingHours || "",
+                price_amount: item.priceAmount,
+                price_currency: item.priceCurrency || "",
+                price_unit: item.priceUnit || "",
+                price_type: item.priceType || "",
+                price_source: item.priceSource || "",
+                price_estimate_min: item.priceEstimateMin,
+                price_estimate_max: item.priceEstimateMax,
+                price_estimate_currency: item.priceEstimateCurrency || "",
               },
             }),
           }
@@ -1026,6 +1057,16 @@ export default function Recommendations({
             {savedPlaces.length > 0 && (
               <p className="recs-itinerary-count" role="status">{selectedCount} selected for itinerary</p>
             )}
+            <div className="recs-create-itinerary">
+              <button
+                type="button"
+                disabled={itinerarySaving || savingPlace !== null}
+                onClick={createItineraryFromSavedPlaces}
+              >
+                {itinerarySaving ? "Preparing places..." : "Create itinerary with these saved places"}
+              </button>
+              <span>Includes your saved places and fills gaps with suggestions when available.</span>
+            </div>
           </aside>
         </div>
       )}

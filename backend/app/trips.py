@@ -440,9 +440,14 @@ def save_place(trip_id):
     if not isinstance(metadata, dict):
         return jsonify(error="Invalid place metadata."), 400
     # Store a small, known set of display fields only.
-    allowed = ("address", "latitude", "longitude", "website", "phone",
-               "catering", "facilities", "osm_tags", "categories",
-               "photo_credit", "photo_source_url")
+    allowed = (
+        "address", "latitude", "longitude", "website", "phone",
+        "catering", "facilities", "osm_tags", "categories",
+        "photo_credit", "photo_source_url", "opening_hours",
+        "price_amount", "price_currency", "price_unit", "price_type",
+        "price_source", "price_estimate_min", "price_estimate_max",
+        "price_estimate_currency",
+    )
     metadata = {key: metadata[key] for key in allowed if key in metadata}
     if len(str(metadata)) > 12000:
         return jsonify(error="Place metadata is too large."), 400
@@ -450,8 +455,37 @@ def save_place(trip_id):
         value = metadata.get(key)
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value)):
             return jsonify(error="Invalid coordinates."), 400
-    for key in ("address", "website", "phone", "photo_credit", "photo_source_url"):
-        if key in metadata and not isinstance(metadata[key], str):
+    string_limits = {
+        "address": 1000,
+        "website": 1000,
+        "phone": 100,
+        "photo_credit": 300,
+        "photo_source_url": 1000,
+        "opening_hours": 1000,
+        "price_currency": 8,
+        "price_unit": 100,
+        "price_type": 40,
+        "price_source": 200,
+        "price_estimate_currency": 8,
+    }
+    for key, limit in string_limits.items():
+        if key in metadata and (
+            not isinstance(metadata[key], str)
+            or len(metadata[key]) > limit
+        ):
+            return jsonify(error="Invalid place metadata."), 400
+    for key in (
+        "price_amount",
+        "price_estimate_min",
+        "price_estimate_max",
+    ):
+        value = metadata.get(key)
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(value)
+            or value < 0
+        ):
             return jsonify(error="Invalid place metadata."), 400
     for key in ("catering", "facilities", "osm_tags"):
         if key in metadata and not isinstance(metadata[key], dict):

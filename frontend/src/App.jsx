@@ -8,6 +8,7 @@ import Preferences from "./pages/Preferences";
 import AccountSettings from "./pages/AccountSettings";
 import MyTrips from "./pages/MyTrips";
 import Recommendations from "./pages/Recommendations";
+import Itinerary from "./pages/Itinerary";
 import FlightPlan from "./pages/FlightPlan";
 import FlightUpdates from "./pages/FlightUpdates";
 
@@ -263,6 +264,8 @@ export default function App() {
     const toolNames = { recommendations: "Recommendations", itineraries: "Itineraries", budget: "Budget", "flight-plan": "Flight Plan", weather: "Weather", airports: "Airport Data" };
     page = user ? (tripId && tool === "recommendations" ? (
       <Recommendations tripId={tripId} onNavigate={goTo} />
+    ) : tripId && tool === "itineraries" ? (
+      <Itinerary tripId={tripId} onNavigate={goTo} />
     ) : tripId && tool === "flight-plan" ? (
       <FlightPlan tripId={tripId} onNavigate={goTo} />
     ) : tripId && tool === "airports" ? (
