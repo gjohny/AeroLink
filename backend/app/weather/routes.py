@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request
 from ..extensions import db
 from ..models import Trip
 from ..trips import current_user
+from .flight_import import flight_suggestion
 from .models import WeatherPlan, WeatherEvent, utcnow
 from . import providers
 from .service import ensure_plan, validate_settings, local_window, refresh_trip, weather_result
@@ -43,6 +44,19 @@ def search_locations():
 def get_plan(trip):
     plan = db.session.get(WeatherPlan, trip.id)
     return jsonify(plan=plan.settings if plan else None, revision=plan.revision if plan else None)
+
+
+@weather_api.get("/trips/<int:trip_id>/weather-plan/flight-suggestion")
+@owned_trip
+def get_flight_suggestion(trip):
+    try:
+        ids = [int(request.args[key]) if key in request.args else None for key in ("outbound", "return")]
+    except ValueError:
+        return jsonify(error="Invalid flight selection."), 400
+    try:
+        return jsonify(flight_suggestion(trip, *ids))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
 
 
 @weather_api.put("/trips/<int:trip_id>/weather-plan")

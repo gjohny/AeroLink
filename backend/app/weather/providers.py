@@ -87,6 +87,13 @@ def locations(query):
     return results
 
 
+def coordinate_timezone(latitude, longitude):
+    raw = cached_json(current_app.config["WEATHER_FORECAST_URL"], "/v1/forecast", {
+        "latitude": latitude, "longitude": longitude, "timezone": "auto", "forecast_days": 1,
+    }, 30 * 86400)
+    return raw.get("timezone")
+
+
 def forecast(location):
     raw = cached_json(current_app.config["WEATHER_FORECAST_URL"], "/v1/forecast", {
         "latitude": location["latitude"], "longitude": location["longitude"],

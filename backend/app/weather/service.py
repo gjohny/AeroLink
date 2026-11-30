@@ -211,7 +211,7 @@ def build_forecast(trip, plan, previous=None, now=None):
                 # Arrival time is unknown: keep the full local arrival day.
                 start, end = local_window(day, location, travel_time if role == "departure" else None)
                 add(f"{leg}_{role}", f"{leg.title()} {role}", location, start, end, "flight",
-                    outlook="City-level outlook; scheduled airport arrival/departure windows are not yet linked.")
+                    outlook="Local weather outlook; departure windows use a scheduled time when provided.")
         elif departure and arrival:
             if leg not in routes or routes[leg].get("status") != "available":
                 try:

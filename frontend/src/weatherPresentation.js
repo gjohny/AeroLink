@@ -107,3 +107,26 @@ export function sameWeatherPlan(left, right) {
   });
   return key(left) === key(right);
 }
+
+function flightDepartureTime(value, location, day) {
+  if (!value || !location || localDay(value, location.timezone) !== day) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: location.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(value));
+}
+
+export function fillWeatherFromFlights(draft, suggestion, trip) {
+  const origin = suggestion.origin || draft.origin;
+  const suggestedDestination = !draft.destination && suggestion.destination;
+  const destination = draft.destination || suggestedDestination;
+  const outbound = flightDepartureTime(suggestion.outbound_departure, origin, trip.start_date);
+  const returning = flightDepartureTime(suggestion.return_departure, destination, trip.end_date);
+  if (!suggestion.origin && !suggestedDestination && !outbound && !returning) return null;
+
+  const sameOrigin = origin?.latitude === draft.origin?.latitude && origin?.longitude === draft.origin?.longitude;
+  const keepTimes = draft.mode === "flight";
+  return { ...draft, origin, destination, mode: "flight",
+    outbound_time: outbound || (keepTimes && sameOrigin ? draft.outbound_time : ""),
+    return_time: returning || (keepTimes && destination === draft.destination ? draft.return_time : ""),
+  };
+}

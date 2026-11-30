@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 os.environ.setdefault("SECRET_KEY", "test-only-weather-key")
 from app import create_app
 from app.extensions import db
-from app.models import User, Trip
+from app.models import Flight, User, Trip
 from app.weather.models import WeatherPlan, WeatherSnapshot, WeatherEvent
 from app.weather.providers import forecast, sample_route, cached_json, ProviderError
 from app.weather.rules import assess_hour, summarize
@@ -99,6 +99,7 @@ class WeatherTests(unittest.TestCase):
     def test_authenticated_owned_routes(self):
         client = self.app.test_client(); base = f"/api/trips/{self.trip_id}"
         paths = [("get", "/weather"), ("get", "/weather-plan"), ("put", "/weather-plan"),
+            ("get", "/weather-plan/flight-suggestion"),
             ("post", "/weather/refresh"), ("get", "/weather/events"), ("post", "/weather/events/1/read")]
         for method, path in paths:
             self.assertEqual(getattr(client, method)(base + path, json={}).status_code, 401)
@@ -108,6 +109,41 @@ class WeatherTests(unittest.TestCase):
         with client.session_transaction() as session: session["user_id"] = other.id
         for method, path in paths:
             self.assertEqual(getattr(client, method)(base + path, json={}).status_code, 404)
+
+    def test_flight_suggestion_reuses_saved_airports_and_available_scheduled_departure(self):
+        self.plan(origin=None)
+        base = f"/api/trips/{self.trip_id}"
+        outbound = self.client.post(base + "/flights", json={
+            "flight_number": "AA100", "flight_date": self.day.isoformat(),
+            "departure_airport": "DAL", "arrival_airport": "DEN",
+        }).json["flight"]
+        return_date = self.day + timedelta(days=1)
+        returning = self.client.post(base + "/flights", json={
+            "flight_number": "AA101", "flight_date": return_date.isoformat(),
+            "departure_airport": "DEN", "arrival_airport": "DFW",
+        }).json["flight"]
+        scheduled = datetime.combine(self.day, datetime.min.time()) + timedelta(hours=17)
+        db.session.add(Flight(flight_number="AA100", flight_date=self.day, departure_airport="DFW",
+                              scheduled_departure=scheduled, estimated_departure=scheduled + timedelta(hours=1)))
+        db.session.commit()
+
+        suggestion_path = base + "/weather-plan/flight-suggestion"
+        with patch("app.weather.providers.coordinate_timezone", side_effect=["America/Chicago", "America/Denver"]):
+            result = self.client.get(suggestion_path, query_string={"outbound": outbound["id"], "return": returning["id"]})
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("(DFW)", result.json["origin"]["label"])
+        self.assertIn("(DEN)", result.json["destination"]["label"])
+        self.assertEqual(result.json["outbound_departure"], iso(scheduled))
+        self.assertIsNone(result.json["return_departure"])
+        self.assertIsNone(self.client.get(base + "/weather-plan").json["plan"]["origin"])
+        self.assertEqual(self.client.get(suggestion_path, query_string={"outbound": returning["id"]}).status_code, 400)
+        self.assertEqual(self.client.get(suggestion_path, query_string={"outbound": outbound["id"], "return": outbound["id"]}).status_code, 400)
+
+        with patch("app.weather.providers.coordinate_timezone", side_effect=ProviderError("Unavailable")):
+            result = self.client.get(suggestion_path, query_string={"outbound": outbound["id"]})
+        self.assertEqual(result.status_code, 200)
+        self.assertIsNone(result.json["origin"])
+        self.assertIsNone(result.json["outbound_departure"])
 
     def test_plan_validation_revision_search_existing_trip(self):
         base = f"/api/trips/{self.trip_id}"
