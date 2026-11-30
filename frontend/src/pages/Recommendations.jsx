@@ -266,12 +266,8 @@ export default function Recommendations({
     }
   }
 
-  async function createItineraryFromSavedPlaces() {
+  function createItineraryFromSavedPlaces() {
     if (itinerarySaving || savingPlace !== null) return;
-    if (savedPlaces.some(place => !place.added_to_itinerary)) {
-      const updated = await updateItinerary(null, true);
-      if (!updated) return;
-    }
     onNavigate(`/trips/${tripId}/itineraries`);
   }
 
@@ -1063,9 +1059,9 @@ export default function Recommendations({
                 disabled={itinerarySaving || savingPlace !== null}
                 onClick={createItineraryFromSavedPlaces}
               >
-                {itinerarySaving ? "Preparing places..." : "Create itinerary with these saved places"}
+                {itinerarySaving ? "Preparing places..." : "Create itinerary with selected places"}
               </button>
-              <span>Includes your saved places and fills gaps with suggestions when available.</span>
+              <span>Uses your selected saved places and fills gaps with suggestions when available.</span>
             </div>
           </aside>
         </div>
