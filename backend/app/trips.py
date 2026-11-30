@@ -315,6 +315,105 @@ def update_trip_photo(trip_id):
     )
 
 
+def parse_trip_details(data, trip):
+    # Validates an edit to a trip's dates, travelers, and budget.
+    # Fields left out keep their current value. Same rules as creating a trip.
+    if not isinstance(data, dict):
+        raise ValueError("Enter valid trip details.")
+
+    start = trip.start_date
+    end = trip.end_date
+
+    try:
+        if "start_date" in data:
+            start = date.fromisoformat(data["start_date"])
+        if "end_date" in data:
+            end = date.fromisoformat(data["end_date"])
+    except (TypeError, ValueError):
+        raise ValueError("Enter valid start and end dates.")
+
+    if end < start:
+        raise ValueError(
+            "End date must be on or after the start date."
+        )
+
+    budget = trip.budget
+
+    if "budget" in data:
+        raw_budget = data["budget"]
+
+        try:
+            budget = (
+                float(raw_budget)
+                if raw_budget not in (None, "")
+                else None
+            )
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("Budget must be a valid number.")
+
+        if budget is not None and (
+            not isfinite(budget) or budget < 0
+        ):
+            raise ValueError("Budget cannot be negative.")
+
+    travelers = data.get("travelers", trip.travelers)
+
+    if (
+        isinstance(travelers, bool)
+        or not isinstance(travelers, int)
+        or not 1 <= travelers <= 100
+    ):
+        raise ValueError(
+            "Travelers must be between 1 and 100."
+        )
+
+    return {
+        "start_date": start,
+        "end_date": end,
+        "budget": budget,
+        "travelers": travelers,
+    }
+
+
+@trips_api.patch("/<int:trip_id>")
+def update_trip(trip_id):
+    # Edit a trip's dates, travelers, and budget.
+    # The owner and anyone the trip is shared with can edit it.
+    user = current_user()
+
+    if not user:
+        return jsonify(
+            error="Not authenticated."
+        ), 401
+
+    trip = accessible_trip(user, trip_id)
+
+    if not trip:
+        return jsonify(
+            error="Trip not found."
+        ), 404
+
+    try:
+        details = parse_trip_details(
+            request.get_json(silent=True),
+            trip,
+        )
+    except ValueError as err:
+        return jsonify(
+            error=str(err)
+        ), 400
+
+    trip.start_date = details["start_date"]
+    trip.end_date = details["end_date"]
+    trip.budget = details["budget"]
+    trip.travelers = details["travelers"]
+    db.session.commit()
+
+    return jsonify(
+        trip=trip_for_user(trip, user)
+    ), 200
+
+
 @trips_api.patch('/<int:trip_id>/preferences')
 def update_trip_preferences(trip_id):
     user = current_user()

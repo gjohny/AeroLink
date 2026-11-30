@@ -307,11 +307,10 @@ export default function Weather({ tripId, onNavigate }) {
 
   return <section className="trips-page weather-page">
     <header className="trips-hero weather-page-header">
-      <div><span className="trips-eyebrow">TRIP WEATHER</span><h1>{trip ? `Weather for ${destination}` : "Trip weather"}</h1>
+      <div><button type="button" className="trips-back-link" onClick={() => onNavigate(`/trips/${tripId}`)}>← Back to Trip</button><span className="trips-eyebrow">TRIP WEATHER</span><h1>{trip ? `Weather for ${destination}` : "Trip weather"}</h1>
         {trip && <p>{formatDay(trip.start_date)} – {formatDay(trip.end_date)}, {trip.end_date.slice(0, 4)}{plan && ` · ${plan.mode === "driving" ? "Driving" : "Flying"}`}</p>}</div>
       <div className="trips-hero-actions">
         {isOwner && plan && !editing && <button type="button" className="trips-secondary" disabled={busy || result?.refreshing} onClick={() => startEditing()}>Edit journey</button>}
-        <button type="button" className="trips-primary" onClick={() => onNavigate(`/trips/${tripId}`)}>← Back to Trip</button>
       </div>
     </header>
     {error && <p className="weather-error" role="alert">{error}</p>}

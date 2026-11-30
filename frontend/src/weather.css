@@ -287,3 +287,7 @@
   .weather-compact h2 { font-size: 16px; }
   .weather-compact .weather-secondary { border: 0; padding: 0; }
 }
+
+.weather-page-header .trips-hero-actions {
+  margin-left: auto;
+}

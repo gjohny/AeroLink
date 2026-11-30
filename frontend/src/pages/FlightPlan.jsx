@@ -296,13 +296,13 @@ export default function FlightPlan({ tripId, onNavigate }) {
     <section className="trips-page fp-page">
       <header className="trips-hero">
         <div>
+          <button type="button" className="trips-back-link" onClick={() => onNavigate(`/trips/${tripId}`)}>← Back to Trip</button>
           <span className="trips-eyebrow">✈ FLIGHT PLAN</span>
           <h1>{trip ? trip.destination : "Flight Plan"}</h1>
           <p>{trip ? `${formatDay(trip.start_date)} – ${formatDay(trip.end_date)}` : "Your flights, live status, and updates"}</p>
         </div>
         <div className="trips-hero-actions">
           {isOwner && !editing && <button type="button" className="trips-secondary" onClick={openAdd}>+ Add Flight</button>}
-          <button type="button" className="trips-primary" onClick={() => onNavigate(`/trips/${tripId}`)}>← Back to Trip</button>
         </div>
       </header>
 

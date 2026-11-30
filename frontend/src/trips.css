@@ -206,3 +206,16 @@
 @media (max-width: 650px) {
   .trips-confirm-footer { flex-direction: column-reverse; align-items: stretch; }
 }
+
+/* Trip dialog reuses the editor overlay, header, and footer */
+.trips-edit-dialog { width: min(560px, 100%); }
+.trips-edit-grid { padding: 22px 28px 0; }
+.trips-edit-grid small { color: #8394ad; font-weight: 500; }
+.trips-edit-grid input { width: 100%; box-sizing: border-box; }
+.trips-edit-note { margin: 16px 28px 0; color: #60738e; font-size: 14px; }
+.trips-edit-error { margin: 14px 28px 0; padding: 12px 16px; border: 1px solid #fecdca; border-radius: 12px; background: #fef3f2; color: #b42318; font-weight: 600; }
+.trips-edit-dialog .trips-confirm-footer button { margin: 0; padding: 0 20px; height: 46px; font-size: 15px; }
+@media (max-width: 650px) {
+  .trips-edit-grid { grid-template-columns: minmax(0, 1fr); padding: 18px 20px 0; }
+  .trips-edit-note, .trips-edit-error { margin-left: 20px; margin-right: 20px; }
+}

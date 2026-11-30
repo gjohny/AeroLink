@@ -46,6 +46,10 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
   // In-app confirmation dialog: { eyebrow, title, message, confirmLabel, onConfirm }
   const [confirming, setConfirming] = useState(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  // Edit Trip dialog: the form values while open, or null when closed
+  const [editForm, setEditForm] = useState(null);
+  const [editError, setEditError] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -166,6 +170,37 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
     setTrips((old) => old.map((item) => (item.id === updated.id ? updated : item)));
   }
 
+  function openEditTrip(trip) {
+    setEditForm({ start_date: trip.start_date, end_date: trip.end_date, travelers: trip.travelers, budget: trip.budget == null ? "" : String(trip.budget) });
+    setEditError("");
+  }
+
+  async function saveTripEdit(event, trip) {
+    event.preventDefault();
+    setEditError("");
+    setEditSaving(true);
+    try {
+      const body = { ...editForm, travelers: Number(editForm.travelers), budget: editForm.budget === "" ? null : editForm.budget };
+      const result = await api(`/api/trips/${trip.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      replaceTrip(result.trip);
+      setEditForm(null);
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  // Escape closes the Edit Trip dialog
+  useEffect(() => {
+    if (!editForm) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape" && !editSaving) setEditForm(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [editForm, editSaving]);
+
   function leaveTrip(trip) {
     setConfirming({
       eyebrow: "LEAVE TRIP",
@@ -284,6 +319,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
               {!selectedTrip.is_owner && <p className="trips-shared-note">Shared with you by {selectedTrip.owner_name}</p>}
             </div>
             <div className="trips-detail-actions">
+              <button type="button" className="trips-share" onClick={() => openEditTrip(selectedTrip)}>Edit Trip</button>
               {selectedTrip.is_owner
                 ? <>
                     <button type="button" className="trips-share" onClick={() => shareTrip(selectedTrip)}>Share Trip</button>
@@ -362,6 +398,30 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
           </form>}
           {trips.length ? <div className="trips-grid">{trips.map((trip) => <div className="trips-card" key={trip.id} role="button" tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onNavigate(`/trips/${trip.id}`); } }} onClick={() => onNavigate(`/trips/${trip.id}`)}><div className="trips-photo-wrap"><img src={trip.image_url || FALLBACK} alt={`View of ${trip.destination}`} onError={(e) => { if (!e.currentTarget.src.endsWith(FALLBACK)) e.currentTarget.src = FALLBACK; }} />{photoCredit(trip)}</div><div className="trips-card-body">{!trip.is_owner && <em className="trips-shared-tag">Shared by {trip.owner_name}</em>}<h2>{trip.destination}</h2><p>{formatDate(trip.start_date)} – {formatDate(trip.end_date)}</p><p>{trip.travelers} {trip.travelers === 1 ? "traveler" : "travelers"} · {trip.budget == null ? "Budget not set" : `$${trip.budget.toLocaleString()} budget`}</p><span>Open Trip →</span></div></div>)}</div> : !creating && !joining && <div className="trips-empty"><span>✈</span><h2>Your next adventure starts here</h2><p>Create your first trip to organize plans, recommendations, and travel updates.</p><button type="button" className="trips-primary" onClick={() => setCreating(true)}>+ Create Your First Trip</button></div>}
         </>
+      )}
+      {editForm && selectedTrip && (
+        <div className="trips-editor-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !editSaving) setEditForm(null); }}>
+          <section className="trips-editor-dialog trips-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="trips-edit-title">
+            <div className="trips-editor-header">
+              <div><span className="trips-editor-eyebrow">EDIT TRIP</span><h2 id="trips-edit-title">{selectedTrip.destination}</h2></div>
+              <button type="button" className="trips-editor-close" onClick={() => setEditForm(null)} disabled={editSaving} aria-label="Close dialog">×</button>
+            </div>
+            <form onSubmit={(event) => saveTripEdit(event, selectedTrip)}>
+              <div className="trips-form-grid trips-edit-grid">
+                <label>Start date<input required type="date" value={editForm.start_date} onChange={(e) => setEditForm({ ...editForm, start_date: e.target.value })} /></label>
+                <label>End date<input required type="date" min={editForm.start_date} value={editForm.end_date} onChange={(e) => setEditForm({ ...editForm, end_date: e.target.value })} /></label>
+                <label>Travelers<input required type="number" min="1" max="100" step="1" value={editForm.travelers} onChange={(e) => setEditForm({ ...editForm, travelers: e.target.value })} /></label>
+                <label><span>Budget (USD) <small>optional</small></span><input type="number" min="0" step="any" placeholder="No budget" value={editForm.budget} onChange={(e) => setEditForm({ ...editForm, budget: e.target.value })} /></label>
+              </div>
+              <p className="trips-edit-note">{selectedTrip.is_owner ? "Changes show up for everyone you've shared this trip with." : `Changes show up for ${selectedTrip.owner_name || "the owner"} and everyone else on this trip.`}</p>
+              {editError && <p className="trips-edit-error" role="alert">{editError}</p>}
+              <div className="trips-editor-footer trips-confirm-footer">
+                <button type="button" className="trips-secondary" onClick={() => setEditForm(null)} disabled={editSaving}>Cancel</button>
+                <button type="submit" className="trips-primary" disabled={editSaving}>{editSaving ? "Saving..." : "Save Changes"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
       {confirming && (
         <div className="trips-editor-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !confirmBusy) setConfirming(null); }}>

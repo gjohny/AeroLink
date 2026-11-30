@@ -27,6 +27,10 @@
   margin: 18px 0 0;
 }
 
+.fp-page .trips-hero-actions {
+  margin-left: auto;
+}
+
 /* Add / swap form */
 /* Only the intro line under the heading (not the Look up or error messages) */
 .fp-form > h2 + p {
