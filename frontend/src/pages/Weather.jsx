@@ -98,12 +98,12 @@ function JourneyCard({ group, forecast, plan }) {
 
 function WeatherUpdate({ event, onRead }) {
   const copy = updateCopy(event);
-  return <article className={`weather-event${event.is_read ? "" : " weather-unread"}`}>
+  return <article className={`weather-event${onRead && !event.is_read ? " weather-unread" : ""}`}>
     <div><h3>{copy.title}</h3><p>{copy.detail}</p><small>{formatMoment(event.created_at)}</small>
       <details><summary>See what changed</summary><ul>{event.detail.changes?.map((change) => <li key={change.time}>
         {formatMoment(change.time, event.detail.location?.timezone)}: {change.previous_severity === "low" ? "No flagged hazards" : `${change.previous_severity} concern`} → {change.severity === "low" ? "No flagged hazards" : `${change.severity} concern`}
       </li>)}</ul>{event.detail.high_risk_onset_shift && <p>The higher-risk weather is now expected {formatMoment(event.detail.high_risk_onset_shift.current, event.detail.location?.timezone)}.</p>}</details>
-    </div>{!event.is_read && <button className="weather-secondary" type="button" onClick={() => onRead(event.id)}>Got it</button>}
+    </div>{onRead && !event.is_read && <button className="weather-secondary" type="button" onClick={() => onRead(event.id)}>Got it</button>}
   </article>;
 }
 
@@ -222,14 +222,19 @@ export default function Weather({ tripId, onNavigate }) {
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
-    getTripFlights(tripId, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setFlights(data.flights || []); })
-      .catch(() => { /* The manual weather form remains available if Flight Plan is unavailable. */ });
+    let isOwner = false;
     Promise.all([getWeatherTrip(tripId, { signal: controller.signal }), getWeather(tripId, { signal: controller.signal })])
       .then(async ([tripData, weather]) => {
+        isOwner = tripData.trip.is_owner;
+        if (isOwner) {
+          getTripFlights(tripId, { signal: controller.signal })
+            .then((data) => { if (!controller.signal.aborted) setFlights(data.flights || []); })
+            .catch(() => { /* The manual weather form remains available if Flight Plan is unavailable. */ });
+        }
         const [settings, history] = await Promise.all([getWeatherPlan(tripId, { signal: controller.signal }), getWeatherEvents(tripId, { signal: controller.signal })]);
         if (!alive.current) return;
         setTrip(tripData.trip); applyWeather(weather); setEvents(history.events); setPlan(settings.plan);
+        if (!isOwner) return;
         if (!settings.plan?.destination) startEditing(settings.plan, tripData.trip);
         if (settings.plan?.destination && weather.status === "pending" && !weather.last_attempt_at && !weather.refreshing && !weather.monitoring_complete && !beyondForecast(tripData.trip, weather.forecast)) checkForecast(false);
       }).catch((err) => { if (alive.current && err.name !== "AbortError") setError(err.message); })
@@ -237,8 +242,15 @@ export default function Weather({ tripId, onNavigate }) {
     const timer = setInterval(async () => {
       if (document.hidden) return;
       try {
-        const [weather, history] = await Promise.all([getWeather(tripId, { signal: controller.signal }), getWeatherEvents(tripId, { signal: controller.signal })]);
-        if (alive.current) { applyWeather(weather); setEvents(history.events); setConnectionError(""); }
+        const options = { signal: controller.signal };
+        const [weather, history, settings] = await Promise.all([
+          getWeather(tripId, options), getWeatherEvents(tripId, options),
+          isOwner ? null : getWeatherPlan(tripId, options),
+        ]);
+        if (alive.current) {
+          applyWeather(weather); setEvents(history.events); setConnectionError("");
+          if (settings) setPlan(settings.plan);
+        }
       } catch (err) { if (alive.current && err.name !== "AbortError") setConnectionError("Updates are temporarily unavailable. We’ll try again; your last saved forecast is still shown below."); }
     }, 30000);
     return () => { alive.current = false; controller.abort(); clearInterval(timer); };
@@ -276,7 +288,8 @@ export default function Weather({ tripId, onNavigate }) {
   const advice = weatherAdvice(outlook, plan?.mode);
   const opening = forecastOpening(trip);
   const destination = shortCity(plan?.destination) === "Your destination" ? trip?.destination : shortCity(plan?.destination);
-  const unread = events.filter((e) => !e.is_read);
+  const isOwner = trip?.is_owner;
+  const unread = isOwner ? events.filter((e) => !e.is_read) : [];
   const highlighted = unread.slice(0, 3);
   const older = events.filter((e) => !highlighted.some((shown) => shown.id === e.id));
   const invalidOrigin = !!originText.trim() && !draft.origin;
@@ -297,7 +310,7 @@ export default function Weather({ tripId, onNavigate }) {
       <div><span className="trips-eyebrow">TRIP WEATHER</span><h1>{trip ? `Weather for ${destination}` : "Trip weather"}</h1>
         {trip && <p>{formatDay(trip.start_date)} – {formatDay(trip.end_date)}, {trip.end_date.slice(0, 4)}{plan && ` · ${plan.mode === "driving" ? "Driving" : "Flying"}`}</p>}</div>
       <div className="trips-hero-actions">
-        {plan && !editing && <button type="button" className="trips-secondary" disabled={busy || result?.refreshing} onClick={() => startEditing()}>Edit journey</button>}
+        {isOwner && plan && !editing && <button type="button" className="trips-secondary" disabled={busy || result?.refreshing} onClick={() => startEditing()}>Edit journey</button>}
         <button type="button" className="trips-primary" onClick={() => onNavigate(`/trips/${tripId}`)}>← Back to Trip</button>
       </div>
     </header>
@@ -352,11 +365,12 @@ export default function Weather({ tripId, onNavigate }) {
       </form>}
 
       {!editing && <>
-      {result?.monitoring_complete ? <section className="weather-waiting"><div><h2>This trip has ended</h2><p>Automatic weather checks have finished. Your saved weather updates are below.</p></div></section>
+      {!plan?.destination ? <section className="weather-waiting"><div><h2>Weather setup is pending</h2><p>The trip owner can set up the forecast using the Flight Plan or by choosing a destination city.</p></div></section>
+        : result?.monitoring_complete ? <section className="weather-waiting"><div><h2>This trip has ended</h2><p>Automatic weather checks have finished. Your saved weather updates are below.</p></div></section>
         : waiting ? <section className="weather-waiting"><div>
           <span className="weather-eyebrow">Forecast window</span><h2>Forecasts start around {opening.toLocaleDateString("en-US", { month: "long", day: "numeric" })}</h2>
           <p>Weather forecasts cover about the next two weeks. Your {formatDay(trip.start_date)} trip is a little further out.</p>
-          <p>{plan?.destination ? "Automatic checks are scheduled. Come back closer to departure for your forecast and weather updates." : "Choose your destination city above so we can check its weather as your trip approaches."}</p>
+          <p>Automatic checks are scheduled. Come back closer to departure for your forecast and weather updates.</p>
         </div><div className="weather-opening-date" aria-hidden="true"><span>{opening.toLocaleDateString("en-US", { month: "short" })}</span><strong>{opening.getDate()}</strong><small>Forecasts begin</small></div></section>
         : outlook.knownHours ? <section className={`weather-lead weather-lead-${outlook.severity === "low" && !outlook.complete ? "unknown" : outlook.severity}`}>
           <div>
@@ -364,9 +378,9 @@ export default function Weather({ tripId, onNavigate }) {
             {outlook.concern && <p className="weather-concern-place">{shortCity(outlook.concern.location)} · {formatMoment(outlook.concern.time, outlook.concern.location.timezone)}</p>}
             <p>{advice.advice}</p>{!outlook.complete && <p className="weather-muted">Some hours or measurements are still unavailable. This summary covers the forecasts we have.</p>}
           </div><TemperatureChart rows={groups.find((group) => group.key === "stay")?.summary.rows || []} location={plan?.destination} />
-        </section> : !editing && <section className="weather-waiting" role="status"><div><h2>{busy || result?.refreshing ? "Checking your weather…" : "Your forecast isn’t ready yet"}</h2><p>{busy || result?.refreshing ? "You can leave this page. Your forecast will be here when the check finishes." : "We’ll check again automatically. You can also try an update below."}</p></div></section>}
+        </section> : <section className="weather-waiting" role="status"><div><h2>{busy || result?.refreshing ? "Checking your weather…" : "Your forecast isn’t ready yet"}</h2><p>{busy || result?.refreshing ? "You can leave this page. Your forecast will be here when the check finishes." : "We’ll check again automatically."}</p></div></section>}
 
-      {!editing && plan?.destination && !plan.origin && !result?.monitoring_complete && <div className="weather-add-origin">
+      {isOwner && plan?.destination && !plan.origin && !result?.monitoring_complete && <div className="weather-add-origin">
         <div><strong>Want weather for the journey too?</strong>
           <p>{canImportFlights ? "Use your saved flights or enter a departure city to check weather at both ends of your trip."
             : `Add your departure city to check both ends of your trip${plan.mode === "driving" ? " and your road route" : ""}.`}</p>
@@ -376,15 +390,15 @@ export default function Weather({ tripId, onNavigate }) {
         </button>
       </div>}
 
-      {!waiting && !result?.monitoring_complete && <>
+      {plan?.destination && !waiting && !result?.monitoring_complete && <>
         {(result?.status === "stale" || result?.last_error) && <p className="weather-note" role="status">We couldn’t get a complete update. {outlook.knownHours ? "The last saved forecast is shown below; conditions may have changed." : "We’ll try again automatically."}</p>}
         {!!highlighted.length && <section className="weather-updates"><h2>What’s changed <span>{unread.length} new</span></h2>{highlighted.map((event) => <WeatherUpdate key={event.id} event={event} onRead={markRead} />)}</section>}
         {!!groups.length && <section className="weather-journey-section"><div className="weather-section-heading"><h2>Your forecast</h2><span>Details for each part of your trip</span></div><div className="weather-journey-grid">{groups.map((group) => <JourneyCard key={group.key} group={group} forecast={forecast} plan={plan || emptyPlan} />)}</div></section>}
         <div className="weather-update-bar"><span>{busy || result?.refreshing ? "Updating your weather…" : forecast?.retrieved_at && outlook.knownHours ? `Updated ${formatMoment(forecast.retrieved_at)}` : "Automatic weather checks are scheduled"}</span>
-          <button type="button" className="weather-text-button" disabled={busy || !result?.next_refresh_at || result?.refreshing} onClick={() => checkForecast()}>{busy || result?.refreshing ? "Updating…" : "Update now"}</button></div>
+          {isOwner && <button type="button" className="weather-text-button" disabled={busy || !result?.next_refresh_at || result?.refreshing} onClick={() => checkForecast()}>{busy || result?.refreshing ? "Updating…" : "Update now"}</button>}</div>
       </>}
-      {!!older.length && <details className="weather-past-updates"><summary>{highlighted.length ? "All other weather updates" : "Past weather updates"} ({older.length})</summary>{older.map((event) => <WeatherUpdate key={event.id} event={event} onRead={markRead} />)}</details>}
-      {!events.length && !editing && <p className="weather-quiet-status">Significant weather changes will appear here as your trip approaches.</p>}
+      {!!older.length && <details className="weather-past-updates"><summary>{highlighted.length ? "All other weather updates" : "Past weather updates"} ({older.length})</summary>{older.map((event) => <WeatherUpdate key={event.id} event={event} onRead={isOwner ? markRead : undefined} />)}</details>}
+      {plan?.destination && !events.length && <p className="weather-quiet-status">Significant weather changes will appear here as your trip approaches.</p>}
       </>}
       {!editing && <details className="weather-about"><summary>About these forecasts</summary><p>Forecasts are checked every six hours, and hourly within 72 hours of your next travel day. Flight outlooks use weather near the chosen cities or airports. Check your airline for confirmed flight status.</p>
         {forecast?.model?.status === "available" && <p>{forecast.model.label}: {Math.round(forecast.model.probability * 100)}%. {forecast.model.scope}</p>}

@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 os.environ.setdefault("SECRET_KEY", "test-only-weather-key")
 from app import create_app
 from app.extensions import db
-from app.models import Flight, User, Trip
+from app.models import Flight, User, Trip, TripMember
 from app.weather.models import WeatherPlan, WeatherSnapshot, WeatherEvent
 from app.weather.providers import forecast, sample_route, cached_json, ProviderError
 from app.weather.rules import assess_hour, summarize
@@ -109,6 +109,30 @@ class WeatherTests(unittest.TestCase):
         with client.session_transaction() as session: session["user_id"] = other.id
         for method, path in paths:
             self.assertEqual(getattr(client, method)(base + path, json={}).status_code, 404)
+
+    def test_shared_members_can_read_weather_and_only_owners_manage_it(self):
+        member = User(name="Member", email="member@example.test", password_hash="unused")
+        db.session.add(member)
+        db.session.flush()
+        db.session.add(TripMember(trip_id=self.trip_id, user_id=member.id))
+        db.session.commit()
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["user_id"] = member.id
+        base = f"/api/trips/{self.trip_id}"
+
+        with patch("app.weather.providers.locations") as locations:
+            self.assertEqual(client.get(base + "/weather").json["status"], "setup_required")
+            locations.assert_not_called()
+        self.assertIsNone(client.get(base + "/weather-plan").json["plan"])
+        self.plan()
+        self.assertEqual(client.get(base + "/weather").json["status"], "pending")
+        self.assertEqual(client.get(base + "/weather-plan").json["plan"], self.settings)
+        self.assertEqual(client.get(base + "/weather/events").json["events"], [])
+        self.assertEqual(client.get(base + "/weather-plan/flight-suggestion?outbound=1").status_code, 403)
+        self.assertEqual(client.put(base + "/weather-plan", json=self.settings).status_code, 403)
+        self.assertEqual(client.post(base + "/weather/refresh").status_code, 403)
+        self.assertEqual(client.post(base + "/weather/events/1/read").status_code, 403)
 
     def test_flight_suggestion_reuses_saved_airports_and_available_scheduled_departure(self):
         self.plan(origin=None)
