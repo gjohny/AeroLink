@@ -45,11 +45,6 @@ const upcomingPages = {
     description:
       "Discover lodging, activities, and restaurants tailored to your preferences.",
   },
-  "/budget": {
-    title: "Budget Tracking",
-    description:
-      "Track travel expenses and manage your trip budget in one place.",
-  },
 };
 
 const protectedPaths = [
@@ -262,7 +257,7 @@ export default function App() {
     const segments = path.split("/").filter(Boolean);
     const tripId = segments.length >= 2 && /^\d+$/.test(segments[1]) ? segments[1] : null;
     const tool = segments.length === 3 ? segments[2] : null;
-    const toolNames = { recommendations: "Recommendations", itineraries: "Itineraries", budget: "Budget", "flight-plan": "Flight Plan", weather: "Weather", airports: "Airport Data" };
+    const toolNames = { recommendations: "Recommendations", itineraries: "Itineraries", "flight-plan": "Flight Plan", weather: "Weather", airports: "Airport Data" };
     page = user ? (tripId && tool === "recommendations" ? (
       <Recommendations tripId={tripId} onNavigate={goTo} />
     ) : tripId && tool === "itineraries" ? (

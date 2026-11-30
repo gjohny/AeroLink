@@ -19,7 +19,6 @@ function TripIcon({ name, size = 21 }) {
   const paths = {
     heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 18h2" /></>,
-    wallet: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 9h18M15 13h7v5h-7a2.5 2.5 0 0 1 0-5Z" /><path d="M17 15.5h.01" /></>,
     plane: <><path d="M21 3 9 15" /><path d="m21 3-7 18-4-8-8-4 19-6Z" /></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
     airport: <><circle cx="12" cy="12" r="8" /><path d="M12 2v20M2 12h20" /><circle cx="12" cy="12" r="2" /></>,
@@ -243,7 +242,6 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
   const tools = [
     { name: "Recommendations", icon: "heart", description: "Hotels, restaurants and activities", path: "recommendations" },
     { name: "Itineraries", icon: "calendar", description: "Plan each day of your trip", path: "itineraries" },
-    { name: "Budget", icon: "wallet", description: "Track expenses and spending", path: "budget" },
     { name: "Flight Plan", icon: "plane", description: "Your flights, status, and updates", path: "flight-plan" },
     { name: "Weather", icon: "sun", description: "Forecasts for your destination", path: "weather" },
     { name: "Airport Data", icon: "airport", description: "Nearby airport information", path: "airports" },
