@@ -133,13 +133,15 @@ persistent dedupe key; subsequent identical forecasts do not repeat events.
 
 ## API and team integration
 
-All routes require the existing login session. Trip/event access is checked
-against the signed-in user; unknown or another user's trip returns 404.
+All routes require the existing login session. Trip owners and invited members
+can view the saved plan, forecasts, and weather events. Owners can import flight
+details, save the plan, refresh forecasts, and acknowledge events.
 
 | Method | Endpoint | Result |
 | --- | --- | --- |
 | GET | `/api/weather/locations?q=Denver` | `{locations: [...]}` |
 | GET | `/api/trips/:id/weather-plan` | `{plan, revision}`; plan may be null |
+| GET | `/api/trips/:id/weather-plan/flight-suggestion` | Airport locations and available departure times for selected Flight Plan entries |
 | PUT | `/api/trips/:id/weather-plan` | save plan; `{plan, revision}` |
 | GET | `/api/trips/:id/weather` | latest forecast, status, schedule, setup/lease state |
 | POST | `/api/trips/:id/weather/refresh` | check now; same result plus `refreshed` |

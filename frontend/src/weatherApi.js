@@ -16,3 +16,10 @@ export const refreshWeather = (id) => request(`/trips/${id}/weather/refresh`, { 
 export const getWeatherEvents = (id, options) => request(`/trips/${id}/weather/events`, options);
 export const readWeatherEvent = (id, eventId) => request(`/trips/${id}/weather/events/${eventId}/read`, { method: "POST" });
 export const getWeatherTrip = (id, options) => request(`/trips/${id}`, options);
+export const getTripFlights = (id, options) => request(`/trips/${id}/flights`, options);
+export function getFlightWeatherSuggestion(id, outboundId, returnId) {
+  const query = new URLSearchParams();
+  if (outboundId) query.set("outbound", outboundId);
+  if (returnId) query.set("return", returnId);
+  return request(`/trips/${id}/weather-plan/flight-suggestion?${query}`);
+}

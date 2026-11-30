@@ -1,10 +1,10 @@
 from datetime import timedelta
 from functools import wraps
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, session
 from ..extensions import db
-from ..models import Trip
-from ..trips import current_user
+from ..trip_sharing import accessible_trip, current_user
+from .flight_import import flight_suggestion
 from .models import WeatherPlan, WeatherEvent, utcnow
 from . import providers
 from .service import ensure_plan, validate_settings, local_window, refresh_trip, weather_result
@@ -12,17 +12,21 @@ from .service import ensure_plan, validate_settings, local_window, refresh_trip,
 weather_api = Blueprint("weather", __name__, url_prefix="/api")
 
 
-def owned_trip(function):
-    @wraps(function)
-    def wrapped(trip_id, **kwargs):
-        user = current_user()
-        if not user:
-            return jsonify(error="Not authenticated."), 401
-        trip = db.session.execute(db.select(Trip).filter_by(id=trip_id, user_id=user.id)).scalar_one_or_none()
-        if not trip:
-            return jsonify(error="Trip not found."), 404
-        return function(trip, **kwargs)
-    return wrapped
+def trip_weather_access(*, owner_only=False):
+    def decorate(function):
+        @wraps(function)
+        def wrapped(trip_id, **kwargs):
+            user = current_user()
+            if not user:
+                return jsonify(error="Not authenticated."), 401
+            trip = accessible_trip(user, trip_id)
+            if not trip:
+                return jsonify(error="Trip not found."), 404
+            if owner_only and trip.user_id != user.id:
+                return jsonify(error="Only the trip owner can change weather settings or updates."), 403
+            return function(trip, **kwargs)
+        return wrapped
+    return decorate
 
 
 @weather_api.get("/weather/locations")
@@ -39,14 +43,27 @@ def search_locations():
 
 
 @weather_api.get("/trips/<int:trip_id>/weather-plan")
-@owned_trip
+@trip_weather_access()
 def get_plan(trip):
     plan = db.session.get(WeatherPlan, trip.id)
     return jsonify(plan=plan.settings if plan else None, revision=plan.revision if plan else None)
 
 
+@weather_api.get("/trips/<int:trip_id>/weather-plan/flight-suggestion")
+@trip_weather_access(owner_only=True)
+def get_flight_suggestion(trip):
+    try:
+        ids = [int(request.args[key]) if key in request.args else None for key in ("outbound", "return")]
+    except ValueError:
+        return jsonify(error="Invalid flight selection."), 400
+    try:
+        return jsonify(flight_suggestion(trip, *ids))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+
+
 @weather_api.put("/trips/<int:trip_id>/weather-plan")
-@owned_trip
+@trip_weather_access(owner_only=True)
 def save_plan(trip):
     try:
         settings = validate_settings(request.get_json(silent=True))
@@ -75,12 +92,14 @@ def save_plan(trip):
 
 
 @weather_api.get("/trips/<int:trip_id>/weather")
-@owned_trip
+@trip_weather_access()
 def get_weather(trip):
-    try:
-        plan = ensure_plan(trip)
-    except providers.ProviderError as exc:
-        return jsonify(status="setup_required", setup_required=True, forecast=None, last_error=str(exc))
+    plan = db.session.get(WeatherPlan, trip.id)
+    if not plan and trip.user_id == session.get("user_id"):
+        try:
+            plan = ensure_plan(trip)
+        except providers.ProviderError as exc:
+            return jsonify(status="setup_required", setup_required=True, forecast=None, last_error=str(exc))
     if not plan:
         return jsonify(status="setup_required", setup_required=True, forecast=None,
                        last_error="Confirm your destination using location search to start weather monitoring.")
@@ -89,7 +108,7 @@ def get_weather(trip):
 
 
 @weather_api.post("/trips/<int:trip_id>/weather/refresh")
-@owned_trip
+@trip_weather_access(owner_only=True)
 def refresh_weather(trip):
     plan = db.session.get(WeatherPlan, trip.id)
     if not plan:
@@ -105,7 +124,7 @@ def refresh_weather(trip):
 
 
 @weather_api.get("/trips/<int:trip_id>/weather/events")
-@owned_trip
+@trip_weather_access()
 def list_events(trip):
     events = db.session.execute(db.select(WeatherEvent).filter_by(trip_id=trip.id)
                                .order_by(WeatherEvent.id.desc()).limit(100)).scalars().all()
@@ -113,7 +132,7 @@ def list_events(trip):
 
 
 @weather_api.post("/trips/<int:trip_id>/weather/events/<int:event_id>/read")
-@owned_trip
+@trip_weather_access(owner_only=True)
 def read_event(trip, event_id):
     event = db.session.execute(db.select(WeatherEvent).filter_by(id=event_id, trip_id=trip.id)).scalar_one_or_none()
     if not event:

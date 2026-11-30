@@ -118,6 +118,12 @@ def _changes(status, alerts):
     return changes
 
 
+def flight_airport_codes(trip_flight, status):
+    departure = (status.departure_airport if status and status.departure_airport else trip_flight.departure_airport)
+    arrival = (status.arrival_airport if status and status.arrival_airport else trip_flight.arrival_airport)
+    return departure, arrival
+
+
 def flight_entry(trip_flight, user):
     status = Flight.query.filter_by(flight_number = trip_flight.flight_number, flight_date = trip_flight.flight_date).first()
     alerts = Alert.query.filter_by(flight_number = trip_flight.flight_number, flight_date = trip_flight.flight_date).order_by(Alert.id.desc()).all()
@@ -132,8 +138,7 @@ def flight_entry(trip_flight, user):
         alert_list.append(alert_for_user(alert, read_ids))
 
     #Live data wins over what the user typed, when it has a value
-    departure_code = (status.departure_airport if status and status.departure_airport else trip_flight.departure_airport)
-    arrival_code = (status.arrival_airport if status and status.arrival_airport else trip_flight.arrival_airport)
+    departure_code, arrival_code = flight_airport_codes(trip_flight, status)
 
     departure = _airport(departure_code)
     arrival = _airport(arrival_code)

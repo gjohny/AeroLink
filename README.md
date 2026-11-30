@@ -209,8 +209,9 @@ start.js               Development launcher: API + frontend + weather worker
 | `GET /api/weather/locations?q=...` | City suggestions |
 | `/api/trips/:id/weather*` | Weather plan, latest forecast, refresh, and read/unread weather events |
 
-User-specific APIs require the login session; weather and trip routes enforce
-ownership. Legacy starter task endpoints remain under `/api/tasks`.
+User-specific APIs require the login session. Trip owners manage weather setup,
+and invited trip members can view the saved forecast. Legacy starter task endpoints
+remain under `/api/tasks`.
 
 - [Weather API contracts, worker behavior, Alan/Alexis integration, and model exports](docs/weather.md)
 - [Weather usability and visual design notes](docs/weather-ux.md)

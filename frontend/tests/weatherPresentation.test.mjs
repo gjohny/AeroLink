@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { beyondForecast, forecastOpening, summarizeWindows, weatherAdvice, journeyGroups, hazardName, updateCopy, sameWeatherPlan } from "../src/weatherPresentation.js";
+import { beyondForecast, forecastOpening, summarizeWindows, weatherAdvice, journeyGroups, hazardName, updateCopy,
+  sameWeatherPlan, fillWeatherFromFlights } from "../src/weatherPresentation.js";
 
 const now = new Date("2026-11-11T18:30:00Z");
 const location = { label: "Denver, Colorado, United States", timezone: "America/Denver" };
@@ -84,4 +85,21 @@ test("a complete saved forecast keeps its coverage separate from its age", () =>
   const summary = summarizeWindows([window({ status: "stale", summary: { complete: true } })], now);
   assert.equal(summary.complete, true);
   assert.equal(summary.knownHours, 1);
+});
+
+test("flight imports keep the stay city and use each departure's local date and time", () => {
+  const trip = { start_date: "2026-11-13", end_date: "2026-11-16" };
+  const draft = { mode: "driving", origin: null, destination: location, outbound_time: "09:00", return_time: "09:00" };
+  const suggestion = {
+    origin: { label: "Dallas (DFW)", timezone: "America/Chicago", latitude: 32.9, longitude: -97.04 },
+    destination: { label: "Denver (DEN)", timezone: "America/Denver" },
+    outbound_departure: "2026-11-14T05:30:00Z",
+    return_departure: "2026-11-16T07:10:00Z",
+  };
+  assert.deepEqual(fillWeatherFromFlights(draft, suggestion, trip), {
+    ...draft, mode: "flight", origin: suggestion.origin, outbound_time: "23:30", return_time: "00:10",
+  });
+  assert.equal(fillWeatherFromFlights(draft, { ...suggestion, return_departure: "2026-11-16T06:10:00Z" }, trip).return_time, "");
+  assert.equal(fillWeatherFromFlights({ ...draft, destination: null }, suggestion, trip).destination, suggestion.destination);
+  assert.equal(fillWeatherFromFlights(draft, {}, trip), null);
 });
