@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import Preferences from "./pages/Preferences";
 import AccountSettings from "./pages/AccountSettings";
 import MyTrips from "./pages/MyTrips";
+import Weather from "./pages/Weather";
 import Recommendations from "./pages/Recommendations";
 import Itinerary from "./pages/Itinerary";
 import FlightPlan from "./pages/FlightPlan";
@@ -268,6 +269,8 @@ export default function App() {
       <Itinerary tripId={tripId} onNavigate={goTo} />
     ) : tripId && tool === "flight-plan" ? (
       <FlightPlan tripId={tripId} onNavigate={goTo} />
+    ) : tripId && tool === "weather" && segments.length === 3 ? (
+      <Weather key={tripId} tripId={tripId} onNavigate={goTo} />
     ) : tripId && tool === "airports" ? (
       <FlightUpdates key={tool} only="airports" onBack={() => goTo(`/trips/${tripId}`)} />
     ) : tripId && tool && toolNames[tool] ? (

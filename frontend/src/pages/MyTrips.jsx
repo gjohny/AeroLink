@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import "../trips.css";
+import WeatherSummary from "../components/WeatherSummary";
+import DestinationAutocomplete from "../components/DestinationAutocomplete";
 import TripPreferenceFields from "../components/TripPreferenceFields";
 
 const FALLBACK = "/images/aerolink-home-image.jpeg";
@@ -32,6 +34,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [destinationLocation, setDestinationLocation] = useState(null);
   const [savedPreferences, setSavedPreferences] = useState({});
   const [customPreferences, setCustomPreferences] = useState({});
 
@@ -89,11 +92,13 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
         travelers: Number(form.travelers),
         budget: form.budget === "" ? null : Number(form.budget),
         preferences: customPreferences,
+        destination_location: destinationLocation,
       };
       const result = await api("/api/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       setTrips((old) => [result.trip, ...old]);
       setCreating(false);
       setForm(emptyForm);
+      setDestinationLocation(null);
       onNavigate(`/trips/${result.trip.id}`);
     } catch (err) {
       setError(err.message);
@@ -246,44 +251,24 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
 
   return (
     <section className="trips-page">
-      
-    <header className="trips-hero">
-      <div>
-        {selectedTrip && (
-          <button
-            type="button"
-            className="trips-back-link"
-            onClick={() => onNavigate("/trips")}
-          >
-            ← All Trips
-          </button>
-        )}
-
-        <span className="trips-eyebrow">
-          ✈ YOUR TRAVEL PLANS
-        </span>
-
-        <h1>
-          {selectedTrip
-          ? `Plan Your ${selectedTrip.destination.split(",")[0].trim()} Trip`
-          : "My Trips"}
-        </h1>
-
-        <p>
-          {selectedTrip
-            ? "Everything you need to plan your trip, all in one place."
-            : "Your adventures, all in one place."}
-        </p>
-      </div>
-
-      {!selectedTrip && (
-        <div className="trips-hero-actions">
-          <button type="button" className="trips-secondary" onClick={() => { setJoining(value => !value); setCreating(false); }}>{joining ? "Cancel" : "Add Shared Trip"}</button>
-          <button type="button" className="trips-primary" onClick={() => { setCreating(value => !value); setJoining(false); }}>{creating ? "Cancel" : "+ Create New Trip"}</button>
+      <header className="trips-hero">
+        <div>
+          {selectedTrip && (
+            <button type="button" className="trips-back-link" onClick={() => onNavigate("/trips")}>
+              ← All Trips
+            </button>
+          )}
+          <span className="trips-eyebrow">✈ YOUR TRAVEL PLANS</span>
+          <h1>{selectedTrip ? `Plan Your ${selectedTrip.destination.split(",")[0].trim()} Trip` : "My Trips"}</h1>
+          <p>{selectedTrip ? "Everything you need to plan your trip, all in one place." : "Your adventures, all in one place."}</p>
         </div>
-      )}
-    </header>
-
+        {!selectedTrip && (
+          <div className="trips-hero-actions">
+            <button type="button" className="trips-secondary" onClick={() => { setJoining((value) => !value); setCreating(false); }}>{joining ? "Cancel" : "Add Shared Trip"}</button>
+            <button type="button" className="trips-primary" onClick={() => { setCreating((value) => !value); setJoining(false); }}>{creating ? "Cancel" : "+ Create New Trip"}</button>
+          </div>
+        )}
+      </header>
       {error && <p className="trips-error" role="alert">{error}</p>}
       {loading ? <p className="trips-loading">Loading your trips...</p> : selectedTripId && !selectedTrip ? <div className="trips-empty">Trip not found. <button type="button" onClick={() => onNavigate("/trips")}>Back to My Trips</button></div> : selectedTrip ? (
         <>
@@ -340,6 +325,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
               </div>
             </div>
           )}
+          <WeatherSummary tripId={selectedTrip.id} trip={selectedTrip} onNavigate={onNavigate} />
           <h2 className="trips-section-heading">Your Trip Tools</h2>
           <div className="trips-tools">
             {tools.map((tool) => (
@@ -364,7 +350,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
           {creating && <form className="trips-create" onSubmit={createTrip}>
             <h2>Plan a New Trip</h2>
             <div className="trips-form-grid">
-              <label className="trips-wide">Destination<input required maxLength={200} placeholder="e.g. Rome, Italy" value={form.destination} onChange={(e) => update("destination", e.target.value)} /></label>
+              <DestinationAutocomplete value={form.destination} onChange={(text, location) => { update("destination", text); setDestinationLocation(location); }} />
               <label>Start Date<input required type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} /></label>
               <label>End Date<input required type="date" min={form.start_date || undefined} value={form.end_date} onChange={(e) => update("end_date", e.target.value)} /></label>
               <label>Budget (USD)<input type="number" min="0" step="0.01" placeholder="Optional" value={form.budget} onChange={(e) => update("budget", e.target.value)} /></label>

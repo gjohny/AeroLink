@@ -34,6 +34,9 @@ def create_app(config_class=Config):
 
     app.register_blueprint(trips_api)
 
+    from .weather import register_weather
+    register_weather(app)
+
     from .trip_sharing import sharing_api
 
     app.register_blueprint(sharing_api)
