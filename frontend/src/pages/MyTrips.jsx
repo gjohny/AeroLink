@@ -319,7 +319,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
               {!selectedTrip.is_owner && <p className="trips-shared-note">Shared with you by {selectedTrip.owner_name}</p>}
             </div>
             <div className="trips-detail-actions">
-              <button type="button" className="trips-share" onClick={() => openEditTrip(selectedTrip)}>Edit Trip</button>
+              {selectedTrip.is_owner && <button type="button" className="trips-share" onClick={() => openEditTrip(selectedTrip)}>Edit Trip</button>}
               {selectedTrip.is_owner
                 ? <>
                     <button type="button" className="trips-share" onClick={() => shareTrip(selectedTrip)}>Share Trip</button>
@@ -413,7 +413,7 @@ export default function MyTrips({ onNavigate, selectedTripId = null }) {
                 <label>Travelers<input required type="number" min="1" max="100" step="1" value={editForm.travelers} onChange={(e) => setEditForm({ ...editForm, travelers: e.target.value })} /></label>
                 <label><span>Budget (USD) <small>optional</small></span><input type="number" min="0" step="any" placeholder="No budget" value={editForm.budget} onChange={(e) => setEditForm({ ...editForm, budget: e.target.value })} /></label>
               </div>
-              <p className="trips-edit-note">{selectedTrip.is_owner ? "Changes show up for everyone you've shared this trip with." : `Changes show up for ${selectedTrip.owner_name || "the owner"} and everyone else on this trip.`}</p>
+              <p className="trips-edit-note">Changes show up for everyone you've shared this trip with.</p>
               {editError && <p className="trips-edit-error" role="alert">{editError}</p>}
               <div className="trips-editor-footer trips-confirm-footer">
                 <button type="button" className="trips-secondary" onClick={() => setEditForm(null)} disabled={editSaving}>Cancel</button>

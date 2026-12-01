@@ -378,7 +378,7 @@ def parse_trip_details(data, trip):
 @trips_api.patch("/<int:trip_id>")
 def update_trip(trip_id):
     # Edit a trip's dates, travelers, and budget.
-    # The owner and anyone the trip is shared with can edit it.
+    # Only the owner can edit; people the trip is shared with can view it.
     user = current_user()
 
     if not user:
@@ -392,6 +392,11 @@ def update_trip(trip_id):
         return jsonify(
             error="Trip not found."
         ), 404
+
+    if trip.user_id != user.id:
+        return jsonify(
+            error="Only the trip owner can edit this trip."
+        ), 403
 
     try:
         details = parse_trip_details(

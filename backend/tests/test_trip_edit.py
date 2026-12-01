@@ -89,12 +89,19 @@ class TripEditTests(unittest.TestCase):
         trip = self.owner.get(f"/api/trips/{self.trip_id}").get_json()["trip"]
         self.assertEqual((trip["start_date"], trip["budget"]), ("2026-12-01", None))
 
-    def test_shared_members_can_edit(self):
+    def test_shared_members_cannot_edit(self):
         code = self.owner.post(f"/api/trips/{self.trip_id}/share").get_json()["code"]
         self.friend.post("/api/trips/join", json = {"code": code})
 
-        self.assertEqual(self.edit(self.friend, budget = 1200).status_code, 200)
-        self.assertEqual(self.owner.get(f"/api/trips/{self.trip_id}").get_json()["trip"]["budget"], 1200)
+        self.assertEqual(self.edit(self.friend, budget = 1200).status_code, 403)
+        self.assertIsNone(self.owner.get(f"/api/trips/{self.trip_id}").get_json()["trip"]["budget"])
+
+    def test_owner_edit_shows_up_for_members(self):
+        code = self.owner.post(f"/api/trips/{self.trip_id}/share").get_json()["code"]
+        self.friend.post("/api/trips/join", json = {"code": code})
+
+        self.edit(budget = 1200)
+        self.assertEqual(self.friend.get(f"/api/trips/{self.trip_id}").get_json()["trip"]["budget"], 1200)
 
     def test_strangers_and_logged_out_users_cannot_edit(self):
         self.assertEqual(self.edit(self.stranger, budget = 1).status_code, 404)
